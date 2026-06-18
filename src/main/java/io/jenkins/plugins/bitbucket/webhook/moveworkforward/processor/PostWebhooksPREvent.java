@@ -27,14 +27,22 @@ import com.cloudbees.jenkins.plugins.bitbucket.BitbucketSCMSource;
 import com.cloudbees.jenkins.plugins.bitbucket.BitbucketSCMSourceContext;
 import com.cloudbees.jenkins.plugins.bitbucket.PullRequestSCMHead;
 import com.cloudbees.jenkins.plugins.bitbucket.PullRequestSCMRevision;
+import com.cloudbees.jenkins.plugins.bitbucket.api.BitbucketBranch;
 import com.cloudbees.jenkins.plugins.bitbucket.api.BitbucketPullRequest;
+import com.cloudbees.jenkins.plugins.bitbucket.api.BitbucketPullRequestDestination;
 import com.cloudbees.jenkins.plugins.bitbucket.api.BitbucketPullRequestEvent;
+import com.cloudbees.jenkins.plugins.bitbucket.api.BitbucketPullRequestSource;
 import com.cloudbees.jenkins.plugins.bitbucket.api.BitbucketRepository;
+import com.cloudbees.jenkins.plugins.bitbucket.api.HasBranches;
 import com.cloudbees.jenkins.plugins.bitbucket.api.HasPullRequests;
+import com.cloudbees.jenkins.plugins.bitbucket.api.HasTags;
+import com.cloudbees.jenkins.plugins.bitbucket.api.PullRequestBranchType;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -46,7 +54,7 @@ import jenkins.scm.api.SCMRevision;
 import jenkins.scm.api.SCMSource;
 import jenkins.scm.api.mixin.ChangeRequestCheckoutStrategy;
 
-final class PostWebhooksPREvent extends AbstractSCMHeadEvent<BitbucketPullRequestEvent> implements HasPullRequests {
+final class PostWebhooksPREvent extends AbstractSCMHeadEvent<BitbucketPullRequestEvent> implements HasPullRequests, HasTags, HasBranches {
     private final PostWebhooksEventType hookEvent;
 
     PostWebhooksPREvent(Type type,
@@ -135,10 +143,39 @@ final class PostWebhooksPREvent extends AbstractSCMHeadEvent<BitbucketPullReques
     }
 
     @Override
-    public Iterable<BitbucketPullRequest> getPullRequests(BitbucketSCMSource src) throws InterruptedException {
+    public Iterable<BitbucketPullRequest> getPullRequests(BitbucketSCMSource src) {
         if (hookEvent == PostWebhooksEventType. PULL_REQUEST_DECLINED || hookEvent == PostWebhooksEventType.PULL_REQUEST_MERGED) {
             return Collections.emptyList();
         }
         return Collections.singleton(getPayload().getPullRequest());
     }
+
+    @Override
+    public Iterable<BitbucketBranch> getTags(BitbucketSCMSource src) {
+        List<BitbucketBranch> tags = new ArrayList<>();
+        BitbucketPullRequest pr = getPayload().getPullRequest();
+
+        BitbucketPullRequestSource source = pr.getSource();
+        if (source != null && PullRequestBranchType.TAG == source.getBranchType()) {
+            tags.add(source.getBranch());
+        }
+        return tags;
+    }
+
+    @Override
+    public Iterable<BitbucketBranch> getBranches(BitbucketSCMSource src) {
+        List<BitbucketBranch> branches = new ArrayList<>();
+
+        BitbucketPullRequest pr = getPayload().getPullRequest();
+        BitbucketPullRequestSource source = pr.getSource();
+        if (source != null && PullRequestBranchType.BRANCH == source.getBranchType()) {
+            branches.add(source.getBranch());
+        }
+        BitbucketPullRequestDestination destination = pr.getDestination();
+        if (destination != null) {
+            branches.add(destination.getBranch());
+        }
+        return branches;
+    }
+
 }

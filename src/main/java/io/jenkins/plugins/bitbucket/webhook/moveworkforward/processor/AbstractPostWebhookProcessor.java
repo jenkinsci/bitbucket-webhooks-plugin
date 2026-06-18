@@ -24,9 +24,12 @@
 package io.jenkins.plugins.bitbucket.webhook.moveworkforward.processor;
 
 import com.cloudbees.jenkins.plugins.bitbucket.api.endpoint.BitbucketEndpoint;
+import com.cloudbees.jenkins.plugins.bitbucket.api.webhook.BitbucketWebhookConfiguration;
 import com.cloudbees.jenkins.plugins.bitbucket.api.webhook.BitbucketWebhookProcessor;
 import com.cloudbees.jenkins.plugins.bitbucket.api.webhook.BitbucketWebhookProcessorException;
 import edu.umd.cs.findbugs.annotations.NonNull;
+import io.jenkins.plugins.bitbucket.webhook.moveworkforward.v1.PostWebhooksConfiguration;
+import io.jenkins.plugins.bitbucket.webhook.moveworkforward.v2.PostWebhooks2Configuration;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 import java.util.Map;
@@ -75,6 +78,12 @@ abstract class AbstractPostWebhookProcessor implements BitbucketWebhookProcessor
 
     @Override
     public void verifyPayload(Map<String, String> headers, String payload, BitbucketEndpoint endpoint) throws BitbucketWebhookProcessorException {
+        BitbucketWebhookConfiguration webhook = endpoint.getWebhook();
+        if (webhook instanceof PostWebhooksConfiguration || webhook instanceof PostWebhooks2Configuration) {
+            // check that processor has been involved only for supported webhook configurations.
+        } else {
+            throw new IllegalStateException("The hook processor been involved in a not supported webhook configuration.");
+        }
     }
 
     @NonNull
