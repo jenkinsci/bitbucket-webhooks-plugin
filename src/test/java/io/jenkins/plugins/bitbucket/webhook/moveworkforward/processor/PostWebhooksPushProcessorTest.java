@@ -27,8 +27,11 @@ import com.cloudbees.jenkins.plugins.bitbucket.BitbucketSCMNavigator;
 import com.cloudbees.jenkins.plugins.bitbucket.BitbucketSCMSource;
 import com.cloudbees.jenkins.plugins.bitbucket.BranchSCMHead;
 import com.cloudbees.jenkins.plugins.bitbucket.api.endpoint.BitbucketEndpoint;
+import com.cloudbees.jenkins.plugins.bitbucket.api.webhook.BitbucketWebhookConfiguration;
 import com.cloudbees.jenkins.plugins.bitbucket.hooks.HookEventType;
 import io.jenkins.plugins.bitbucket.webhook.moveworkforward.util.HookProcessorTestUtil;
+import io.jenkins.plugins.bitbucket.webhook.moveworkforward.v1.PostWebhooksConfiguration;
+import io.jenkins.plugins.bitbucket.webhook.moveworkforward.v2.PostWebhooks2Configuration;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -54,7 +57,11 @@ import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.when;
 
 class PostWebhooksPushProcessorTest {
 
@@ -107,6 +114,22 @@ class PostWebhooksPushProcessorTest {
 
         headers.put("X-Event-Key", "repo:push");
         assertThat(sut.canHandle(headers, parameters)).isTrue();
+    }
+
+    @Test
+    void test_verify_payload() throws Exception {
+        BitbucketEndpoint endpoint = mock(BitbucketEndpoint.class);
+        when(endpoint.getWebhook()).thenReturn(mock(BitbucketWebhookConfiguration.class));
+        assertThatThrownBy(() -> sut.verifyPayload(new HashMap<>(), "payload", endpoint))
+            .isInstanceOf(IllegalStateException.class);
+
+        reset(endpoint);
+        when(endpoint.getWebhook()).thenReturn(mock(PostWebhooksConfiguration.class));
+        assertDoesNotThrow(() -> sut.verifyPayload(new HashMap<>(), "payload", endpoint));
+
+        reset(endpoint);
+        when(endpoint.getWebhook()).thenReturn(mock(PostWebhooks2Configuration.class));
+        assertDoesNotThrow(() -> sut.verifyPayload(new HashMap<>(), "payload", endpoint));
     }
 
     @Test
